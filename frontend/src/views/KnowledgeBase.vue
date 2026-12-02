@@ -197,23 +197,24 @@ onMounted(() => {
 }
 
 .kb-title-row h2 {
-  font-size: 20px;
-  color: #18363b;
+  font-size: 18px;
+  color: var(--lab-text);
 }
 
 .kb-count {
-  font-size: 12px;
+  font-family: var(--lab-font-mono);
+  font-size: 11.5px;
   font-weight: 600;
-  color: #087f78;
-  background: #edf7f5;
-  border: 1px solid #cce6e3;
+  color: var(--lab-primary);
+  background: var(--lab-primary-soft);
+  border: 1px solid #d0e1fd;
   padding: 2px 10px;
   border-radius: 999px;
 }
 
 .kb-header p {
-  font-size: 12px;
-  color: #859b94;
+  font-size: 12.5px;
+  color: var(--lab-text-muted);
 }
 
 .kb-actions {
@@ -225,29 +226,29 @@ onMounted(() => {
 .kb-dragger :deep(.el-upload-dragger) {
   padding: 24px 16px;
   border-radius: 12px;
-  border: 1px dashed #b9d6ce;
-  background: #f7faf8;
+  border: 1px dashed #b9cde6;
+  background: var(--lab-surface-subtle);
   transition: border-color 0.2s, background-color 0.2s;
 }
 
 .kb-dragger :deep(.el-upload-dragger:hover) {
-  border-color: #087f78;
-  background: #edf7f5;
+  border-color: var(--lab-primary);
+  background: var(--lab-primary-soft);
 }
 
 .kb-dragger-icon {
   font-size: 32px;
-  color: #087f78;
+  color: var(--lab-primary);
   margin-bottom: 8px;
 }
 
 .kb-dragger-text {
   font-size: 14px;
-  color: #304d49;
+  color: var(--lab-text);
 }
 
 .kb-dragger-text em {
-  color: #087f78;
+  color: var(--lab-primary);
   font-style: normal;
   font-weight: 600;
 }
@@ -255,7 +256,7 @@ onMounted(() => {
 .kb-dragger-tip {
   margin-top: 6px;
   font-size: 12px;
-  color: #859b94;
+  color: var(--lab-text-muted);
 }
 
 .kb-file-cell {
@@ -271,13 +272,13 @@ onMounted(() => {
   display: grid;
   place-items: center;
   border-radius: 8px;
-  background: #dff1e7;
-  color: #087f78;
+  background: var(--lab-primary-soft);
+  color: var(--lab-primary);
   font-size: 15px;
 }
 
 .kb-file-name {
   font-weight: 600;
-  color: #1d343c;
+  color: var(--lab-text);
 }
 </style>

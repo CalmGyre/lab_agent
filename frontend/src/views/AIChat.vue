@@ -2,21 +2,47 @@
   <div>
     <el-card class="chat-card">
       <template #header>
-        <div style="font-size: 16px; font-weight: bold">
-          <div class="chat-heading"><div><span class="section-index">LAB ASSISTANT / 在线</span><h2>AI 智能助手</h2><p>查询实验室、了解规则，或开始一次预约。</p></div><span class="chat-heading-icon">✳</span></div>
+        <div class="chat-heading">
+          <div>
+            <span class="section-index">LAB AI AGENT / 智能预约与规章助手</span>
+            <h2>AI 实验室预约助手</h2>
+            <p>支持查询开放实验室、检索安全管理规章、核对空余时段，并通过对话直接发起预约。</p>
+          </div>
+          <span class="chat-heading-icon">
+            <el-icon><ChatDotRound /></el-icon>
+          </span>
         </div>
       </template>
 
       <div ref="listRef" class="chat-list" aria-live="polite">
         <div v-for="(item, index) in messages" :key="index" class="chat-row" :class="item.role">
-          <div v-if="item.role === 'assistant'" class="chat-avatar">✳</div>
+          <div v-if="item.role === 'assistant'" class="chat-avatar">
+            <el-icon><Cpu /></el-icon>
+          </div>
           <div class="chat-message">
-            <div class="chat-message-label">{{ item.role === 'user' ? '你' : 'LAB ASSISTANT' }}</div>
+            <div class="chat-message-label">
+              {{ item.role === 'user' ? 'RESEARCHER' : 'LABFLOW AI' }}
+            </div>
             <div v-if="item.status" class="chat-status">{{ item.status }}</div>
-            <div v-if="item.steps?.length" class="chat-steps"><div v-for="(step, i) in item.steps" :key="i">{{ step }}</div></div>
+            <div v-if="item.steps?.length" class="chat-steps">
+              <div v-for="(step, i) in item.steps" :key="i">› {{ step }}</div>
+            </div>
             <div class="chat-content" v-html="parseMarkdown(item.content)"></div>
           </div>
         </div>
+      </div>
+
+      <div class="chat-prompts">
+        <button
+          v-for="prompt in quickPrompts"
+          :key="prompt"
+          type="button"
+          class="chat-prompt-chip"
+          :disabled="loading"
+          @click="usePrompt(prompt)"
+        >
+          {{ prompt }}
+        </button>
       </div>
 
       <div class="chat-compose">
@@ -24,11 +50,13 @@
           v-model="input"
           type="textarea"
           :rows="2"
-          placeholder="问问实验室怎么预约、开放时间..."
+          placeholder="输入需求，例如：查看目前开放的实验室、预约明天下午的实验室，或询问安全规章..."
           @keydown.enter.exact.prevent="handleSend"
           @keydown.enter.shift.stop
-        ></el-input>
-        <el-button type="primary" @click="handleSend" :loading="loading">发送 <span class="send-arrow">↗</span></el-button>
+        />
+        <el-button type="primary" @click="handleSend" :loading="loading">
+          发送指令
+        </el-button>
       </div>
     </el-card>
   </div>
@@ -38,14 +66,22 @@
 import { chatStreamApi } from '@/api/ai'
 import { ref, reactive, nextTick } from 'vue'
 import { marked } from 'marked'
-import DOMPurify from 'dompurify' // 过滤危险的 HTML，防止 XSS 攻击
+import DOMPurify from 'dompurify'
 import { ElMessage } from 'element-plus'
+import { ChatDotRound, Cpu } from '@element-plus/icons-vue'
+
+const quickPrompts = [
+  '查看当前开放的实验室有哪些？',
+  '帮我预约明天下午 14:00-17:00 的实验室',
+  '实验室预约和安全管理规则是什么？',
+  '查看我最近的预约记录'
+]
 
 const messages = ref([
   {
     role: 'assistant',
     content:
-      '你好，我是实验室预约助手。可以问规则和开放实验室，也可以说「帮我预约明天下午的实验室」，确认后我会帮你提交。'
+      '你好，我是 **LabFlow 智能实验室预约助手**。你可以直接向我查询开放实验室、仪器设备与安全管理规章，也可以说「帮我预约明天下午的实验室」，确认信息后我会为你自动提交预约申请。'
   }
 ])
 const input = ref('')
@@ -59,6 +95,12 @@ const scrollToBottom = () => {
   })
 }
 
+const usePrompt = (prompt) => {
+  if (loading.value) return
+  input.value = prompt
+  handleSend()
+}
+
 const handleSend = async () => {
   const text = input.value.trim()
   if (!text || loading.value) return
@@ -68,23 +110,20 @@ const handleSend = async () => {
   loading.value = true
   scrollToBottom()
 
-  // 必须用 reactive：普通对象 push 后再改字段，视图可能不更新
   const assistant = reactive({
     role: 'assistant',
-    content: '', // 正文：靠 token 一点点拼
-    status: '正在思考…', // 当前状态文案
-    steps: [] // 过程流水，不进下次 history
+    content: '',
+    status: '正在分析指令…',
+    steps: []
   })
   messages.value.push(assistant)
 
   const history = messages.value
     .filter((item) => item.role === 'user' || item.role === 'assistant')
-    .slice(0, -1) // 去掉刚插入的空助手，避免把空 content 送回去
-    // 只保留 role/content；status、steps 丢掉
+    .slice(0, -1)
     .map(({ role, content }) => ({ role, content }))
 
   try {
-    // 第二个参数是回调：每解析出一条 SSE 事件就进一次
     await chatStreamApi({ messages: history }, (evt) => {
       if (evt.type === 'status') {
         assistant.status = evt.message || '正在思考…'
@@ -97,11 +136,10 @@ const handleSend = async () => {
         assistant.status = `${label}完成`
         assistant.steps.push(`完成：${label}`)
       } else if (evt.type === 'token') {
-        assistant.content += evt.content || '' // 打字机：追加，不是覆盖
-        assistant.status = '' // 开始出字后清掉「正在…」，避免叠在一起
+        assistant.content += evt.content || ''
+        assistant.status = ''
       } else if (evt.type === 'done') {
         assistant.status = ''
-        // 注意：不要在这里再 append 一整段正文，否则会双份
       } else if (evt.type === 'error') {
         assistant.status = ''
         if (!assistant.content) {
@@ -124,11 +162,9 @@ const handleSend = async () => {
   }
 }
 
-// 将 markdown 字符串转换为安全的 HTML 字符串
 const parseMarkdown = (text) => {
   if (!text) return ''
-  marked.setOptions({ breaks: true }) // 把 \n 转换成 <br>
-  // 使用 marked 解析，然后用 DOMPurify 清理
+  marked.setOptions({ breaks: true })
   const rawHtml = marked.parse(text)
   return DOMPurify.sanitize(rawHtml)
 }

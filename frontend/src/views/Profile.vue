@@ -2,8 +2,13 @@
   <div class="settings-page">
     <el-card>
       <template #header>
-        <div style="font-size: 16px; font-weight: bold">
-          <span>个人信息</span>
+        <div class="page-card-header">
+          <div>
+            <span class="section-index">ACCOUNT PROFILE / 个人资料</span>
+            <div class="page-card-title" style="margin-top: 4px">
+              <h2>个人信息设置</h2>
+            </div>
+          </div>
         </div>
       </template>
       <el-form

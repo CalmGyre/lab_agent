@@ -2,57 +2,70 @@
   <div>
     <el-card>
       <template #header>
-        <div style="font-size: 16px; font-weight: bold">
-          <span>实验室管理</span>
+        <div class="page-card-header">
+          <div>
+            <span class="section-index">LAB RESOURCES / 实验室管理</span>
+            <div class="page-card-title" style="margin-top: 4px">
+              <h2>实验室台账管理</h2>
+              <span class="count-pill">{{ total }} 间</span>
+            </div>
+            <p class="page-card-subtitle">维护各实验室空间位置、容纳人数、开放时段与预约状态。</p>
+          </div>
+          <el-button type="primary" :icon="Plus" @click="handleCreate">新增实验室</el-button>
         </div>
       </template>
-      <div style="margin-bottom: 10px">
-        <el-input
-          placeholder="请输入名称或位置查询"
-          v-model="params.keywords"
-          style="width: 240px; margin-right: 8px"
-          clearable
-          @keyup.enter="handleSearch"
-          @clear="handleSearch"
-        ></el-input>
-        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-        <el-button type="success" :icon="Plus" @click="handleCreate">新增</el-button>
+
+      <div class="toolbar-bar">
+        <div class="toolbar-filters">
+          <el-input
+            placeholder="输入实验室名称或位置查询"
+            v-model="params.keywords"
+            style="width: 260px"
+            clearable
+            :prefix-icon="Search"
+            @keyup.enter="handleSearch"
+            @clear="handleSearch"
+          />
+          <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
+        </div>
       </div>
 
-      <el-table
-        :header-cell-style="{ backgroundColor: '#f5f7fa', color: '#333' }"
-        :data="tableData"
-        style="width: 100%"
-        v-loading="loading"
-      >
-        <el-table-column prop="name" label="名称" />
+      <el-table :data="tableData" style="width: 100%" v-loading="loading">
+        <el-table-column prop="name" label="实验室名称" min-width="150" />
         <el-table-column prop="img" label="封面" width="90">
           <template #default="{ row }">
-            <div style="min-height: 50px">
+            <div style="min-height: 50px; display: flex; align-items: center">
               <img
                 v-if="row.img"
-                style="display: block; width: 50px; height: 50px; border-radius: 6px"
+                style="display: block; width: 52px; height: 52px; border-radius: 8px; object-fit: cover; border: 1px solid var(--lab-border)"
                 :src="row.img"
                 alt=""
               />
+              <span v-else style="color: var(--lab-text-muted); font-size: 12px">-</span>
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="location" label="位置" />
-        <el-table-column prop="capacity" label="容纳人数" width="100" />
-        <el-table-column label="开放时间" width="140">
+        <el-table-column prop="location" label="位置" min-width="130" />
+        <el-table-column prop="capacity" label="容纳人数" width="105">
           <template #default="{ row }">
-            {{ row.open_time && row.close_time ? `${row.open_time} - ${row.close_time}` : '-' }}
+            <span class="mono">{{ row.capacity }} 人</span>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="状态" width="90">
+        <el-table-column label="开放时段" width="160">
+          <template #default="{ row }">
+            <span class="time-badge">
+              {{ row.open_time && row.close_time ? `${row.open_time} - ${row.close_time}` : '-' }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="status" label="状态" width="100">
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'danger'">
-              {{ row.status === 1 ? '开放' : '关闭' }}
+              {{ row.status === 1 ? '开放预约' : '已关闭' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="160">
+        <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" text bg @click="handleEdit(row)">编辑</el-button>
             <el-button type="danger" text bg @click="handleDelete(row)">删除</el-button>
@@ -60,7 +73,7 @@
         </el-table-column>
       </el-table>
 
-      <div style="margin-top: 10px; display: flex; justify-content: flex-end">
+      <div class="table-footer">
         <el-pagination
           v-model:current-page="params.page"
           v-model:page-size="params.pageSize"
@@ -72,24 +85,24 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑' : '新增'" width="520">
+    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑实验室' : '新增实验室'" width="520px">
       <el-form
         ref="formRef"
         :rules="rules"
         :model="form"
         label-width="90px"
-        style="width: 100%; padding-right: 30px; padding-top: 16px"
+        style="width: 100%; padding-right: 16px; padding-top: 16px"
       >
         <el-form-item label="封面">
           <el-upload
             :http-request="handleFileUpload"
             :show-file-list="false"
-            accept="img/jpeg,img/png,img/gif,img/webp"
+            accept="image/jpeg,image/png,image/gif,image/webp"
           >
             <img
               v-if="form.img"
               :src="form.img"
-              style="width: 80px; height: 80px; border-radius: 6px; display: block"
+              style="width: 84px; height: 84px; border-radius: 8px; object-fit: cover; display: block; border: 1px solid var(--lab-border)"
             />
             <el-button v-else type="primary" plain>上传封面</el-button>
           </el-upload>
@@ -98,7 +111,7 @@
           <el-input v-model="form.name" placeholder="请输入实验室名称" />
         </el-form-item>
         <el-form-item label="位置">
-          <el-input v-model="form.location" placeholder="请输入位置" />
+          <el-input v-model="form.location" placeholder="例如：实验楼 B 栋 302" />
         </el-form-item>
         <el-form-item label="容纳人数" prop="capacity">
           <el-input-number v-model="form.capacity" :min="1" :max="500" />
@@ -120,18 +133,18 @@
           />
         </el-form-item>
         <el-form-item label="简介">
-          <el-input v-model="form.description" type="textarea" :rows="3" placeholder="请输入简介" />
+          <el-input v-model="form.description" type="textarea" :rows="3" placeholder="请输入实验室功能简介与注意事项" />
         </el-form-item>
         <el-form-item label="状态">
           <el-radio-group v-model="form.status">
-            <el-radio :value="1">开放</el-radio>
+            <el-radio :value="1">开放预约</el-radio>
             <el-radio :value="0">关闭</el-radio>
           </el-radio-group>
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formLoading" @click="handleSave">确定</el-button>
+        <el-button type="primary" :loading="formLoading" @click="handleSave">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -251,8 +264,8 @@ const load = async () => {
       keywords: params.keywords
     })
     if (res.code === 200) {
-      tableData.value = res.data?.list
-      total.value = res.data?.total
+      tableData.value = res.data?.list || []
+      total.value = res.data?.total || 0
     }
   } finally {
     loading.value = false

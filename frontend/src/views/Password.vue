@@ -1,9 +1,14 @@
 <template>
-  <div style="width: 40%">
+  <div class="settings-page">
     <el-card>
       <template #header>
-        <div style="font-size: 16px; font-weight: bold">
-          <span>修改密码</span>
+        <div class="page-card-header">
+          <div>
+            <span class="section-index">SECURITY / 安全设置</span>
+            <div class="page-card-title" style="margin-top: 4px">
+              <h2>修改登录密码</h2>
+            </div>
+          </div>
         </div>
       </template>
       <el-form
