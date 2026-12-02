@@ -1,3 +1,4 @@
+import re
 from langchain_openai import ChatOpenAI
 from sqlalchemy.orm import Session
 from langchain_core.messages import HumanMessage, SystemMessage, AIMessage, ToolMessage
@@ -30,7 +31,8 @@ SYSTEM_PROMPT = """你是智能实验室预约系统的 Agent，回答要简洁�
 
 预约成功后状态是待审核，必须管理员确认后实验室（或设备）才能使用。
 不要瞎编数据库里没有的实验室或者设备信息。
-如果是问开放时间或者实验室规则，优先调用 search_lab_docs，不要凭空回复。
+如果是问开放时间、实验室规则、安全规范、设备使用规范或注意事项等问题，必须先调用 search_lab_docs 检索知识库，不要凭空回复。
+当回答参考了 search_lab_docs 返回的知识库内容时，直接给出清晰准确的解答即可（系统会自动在回答开头补充知识库来源说明）。
 涉及实验室或设备的名称、数量、规格、状态、位置等事实时，每次回答前都必须调用相应查询工具；
 包括用户要求确认或纠正之前回答的情况。先前对话中的助手回答可能有误，不能作为查询结果。
 查询设备时，先用 list_open_labs 确认实验室 ID，再用 list_lab_equipments 查询；不确定时向用户询问。
@@ -84,6 +86,27 @@ def _tool_output_preview(output: Any, limit: int = 200) -> str:
     return text if len(text) <= limit else text[:limit] + "…"
 
 
+def _extract_kb_sources(output: Any) -> list[str]:
+    """从 search_lab_docs 返回文本中提取命中的知识库文件名列表。"""
+    if isinstance(output, ToolMessage):
+        output = output.content
+    if not isinstance(output, str) or not output.strip():
+        return []
+    sources = []
+    for name in re.findall(r"^\[([^\]]+)\]$", output, flags=re.MULTILINE):
+        if name and name not in sources:
+            sources.append(name)
+    return sources
+
+
+def _format_kb_notice(sources: list[str]) -> str:
+    """生成知识库来源说明前缀（Markdown 引用块格式）。"""
+    if not sources:
+        return ""
+    docs_text = "、".join(f"《{name}》" for name in sources)
+    return f"> 以下回答参考自知识库文档：{docs_text}\n\n"
+
+
 def _build_history(data: ChatRequest) -> list:
     """前端只传 user/assistant 文本，转成 LangChain 消息对象。"""
     history = []
@@ -113,6 +136,9 @@ async def stream_agent(
         # yield = 先交出这一条，函数暂停；前端收到后再继续往下跑
         yield {"type": "status", "message": "正在思考…"}
 
+        kb_sources: list[str] = []
+        kb_notice_emitted = False
+
         # 图每走一步（调工具、吐字）都会冒出一个内部事件
         async for event in agent.astream_events(
             inputs,
@@ -129,14 +155,17 @@ async def stream_agent(
                 }
             elif kind == "on_tool_end":
                 name = event.get("name") or ""
+                output = (event.get("data") or {}).get("output")
+                if name == "search_lab_docs":
+                    for src in _extract_kb_sources(output):
+                        if src not in kb_sources:
+                            kb_sources.append(src)
                 yield {
                     "type": "tool_end",
                     "name": name,
                     "label": TOOL_LABELS.get(name, name),
                     # 只给预览；完整结果仍在图内部 messages 里给模型用
-                    "preview": _tool_output_preview(
-                        (event.get("data") or {}).get("output")
-                    ),
+                    "preview": _tool_output_preview(output),
                 }
             elif kind == "on_chat_model_stream":
                 # 只收 agent 节点的字；其它内部节点的噪声丢掉
@@ -145,6 +174,9 @@ async def stream_agent(
                     continue
                 text = _chunk_text((event.get("data") or {}).get("chunk"))
                 if text:
+                    if kb_sources and not kb_notice_emitted:
+                        kb_notice_emitted = True
+                        yield {"type": "token", "content": _format_kb_notice(kb_sources)}
                     yield {"type": "token", "content": text}
 
         # 正常跑完：不要在 done 里再带一份全文，前端已经用 token 拼好了
@@ -209,6 +241,14 @@ def run_agent(db: Session, current_user: User, data: ChatRequest):
     messages = result.get("messages") or []
     if not messages:
         raise BusinessException(message="大模型没有任何返回内容")
+
+    kb_sources: list[str] = []
+    for msg in messages:
+        if isinstance(msg, ToolMessage) and getattr(msg, "name", "") == "search_lab_docs":
+            for src in _extract_kb_sources(msg):
+                if src not in kb_sources:
+                    kb_sources.append(src)
+
     for message in reversed(messages):
         if not isinstance(message, AIMessage):
             continue
@@ -220,4 +260,4 @@ def run_agent(db: Session, current_user: User, data: ChatRequest):
             )
         content = str(content).strip()
         if content:
-            return content
+            return f"{_format_kb_notice(kb_sources)}{content}" if kb_sources else content

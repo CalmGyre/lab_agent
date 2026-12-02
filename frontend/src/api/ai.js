@@ -10,6 +10,32 @@ export function chatApi(data) {
   })
 }
 
+export function getKbFilesApi() {
+  return request({
+    url: '/api/ai/kb/files',
+    method: 'get'
+  })
+}
+
+export function uploadKbFileApi(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request({
+    url: '/api/ai/kb/files',
+    method: 'post',
+    data: formData,
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 60000
+  })
+}
+
+export function deleteKbFileApi(filename) {
+  return request({
+    url: `/api/ai/kb/files/${encodeURIComponent(filename)}`,
+    method: 'delete'
+  })
+}
+
 /**
  * SSE 流式对话。onEvent(evt) 每收到一条 data 回调一次。
  */

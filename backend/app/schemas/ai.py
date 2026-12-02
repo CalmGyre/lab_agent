@@ -8,3 +8,9 @@ class ChatMessage(BaseModel):
 
 class ChatRequest(BaseModel):
     messages: list[ChatMessage]
+
+
+class KbFileItem(BaseModel):
+    name: str
+    size: int
+    updated_at: str

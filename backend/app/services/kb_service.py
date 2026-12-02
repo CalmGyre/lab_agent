@@ -1,17 +1,66 @@
-from pydoc import doc
-from typing import final
+from datetime import datetime
+import os
+from pathlib import Path
 from chromadb.api.models.Collection import Collection
 from chromadb.utils import embedding_functions
 import chromadb
+from app.common.exceptions import BusinessException
 from app.config import BASE_DIR
 
 KB_DIR = BASE_DIR / "data" / "kb"
 CHROMA_DIR = BASE_DIR / "data" / "chroma"
 EMBEDDING_MODEL_NAME = "BAAI/bge-small-zh-v1.5"
+ALLOWED_KB_EXTENSIONS = {".md", ".txt"}
+MAX_KB_FILE_SIZE = 5 * 1024 * 1024  # 5MB
 
 _collection = None
 
 _embedding_fn = None
+
+
+def _doc_id_for(path: Path) -> str:
+    """保持历史 .md 文件以 stem 作为 ID，其他后缀以完整文件名作为 ID"""
+    return path.stem if path.suffix.lower() == ".md" else path.name
+
+
+def _validate_kb_filename(filename: str | None) -> str:
+    if not filename or not filename.strip():
+        raise BusinessException(message="文件名不能为空")
+    safe_name = os.path.basename(filename.strip())
+    if (
+        not safe_name
+        or safe_name in {".", ".."}
+        or "/" in safe_name
+        or "\\" in safe_name
+        or ".." in safe_name
+    ):
+        raise BusinessException(message="非法的文件名")
+    ext = Path(safe_name).suffix.lower()
+    if ext not in ALLOWED_KB_EXTENSIONS:
+        raise BusinessException(
+            message=f"不支持的知识库文件格式：{ext or '无后缀'}，仅支持 .md、.txt 文件"
+        )
+    return safe_name
+
+
+def _decode_text(raw: bytes) -> str:
+    for encoding in ("utf-8-sig", "gb18030"):
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    raise BusinessException(message="文件编码不支持，请上传 UTF-8 编码的文本文件")
+
+
+def _file_info(path: Path) -> dict:
+    stat = path.stat()
+    return {
+        "name": path.name,
+        "size": stat.st_size,
+        "updated_at": datetime.fromtimestamp(stat.st_mtime).strftime(
+            "%Y-%m-%d %H:%M:%S"
+        ),
+    }
 
 
 def get_embedding_fn():
@@ -49,17 +98,74 @@ def get_collcetion() -> Collection:
         ids = []
         docs = []
         metas = []
-        for path in sorted(KB_DIR.glob("*.md")):
-            text = path.read_text(encoding="UTF-8").strip()
+        for path in sorted(KB_DIR.iterdir()):
+            if not path.is_file() or path.suffix.lower() not in ALLOWED_KB_EXTENSIONS:
+                continue
+            text = _decode_text(path.read_bytes()).strip()
             if not text:
                 continue
             docs.append(text)
-            ids.append(path.stem)
+            ids.append(_doc_id_for(path))
             metas.append({"source": path.name})
         if docs:
             col.add(ids=ids, documents=docs, metadatas=metas)
     _collection = col
     return col
+
+
+def list_files() -> list[dict]:
+    """列出当前知识库目录中的所有文件"""
+    KB_DIR.mkdir(parents=True, exist_ok=True)
+    files = [
+        path
+        for path in KB_DIR.iterdir()
+        if path.is_file() and path.suffix.lower() in ALLOWED_KB_EXTENSIONS
+    ]
+    files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return [_file_info(path) for path in files]
+
+
+def save_file(filename: str | None, raw: bytes) -> dict:
+    """保存上传的知识库文件并同步写入向量库"""
+    safe_name = _validate_kb_filename(filename)
+    if len(raw) > MAX_KB_FILE_SIZE:
+        raise BusinessException(
+            message=f"知识库文件不能超过 {MAX_KB_FILE_SIZE // 1024 // 1024}MB"
+        )
+    text = _decode_text(raw).strip()
+    if not text:
+        raise BusinessException(message="知识库文件内容不能为空")
+
+    KB_DIR.mkdir(parents=True, exist_ok=True)
+    target_path = KB_DIR / safe_name
+    target_path.write_text(text, encoding="utf-8")
+
+    col = get_collcetion()
+    existing = col.get(where={"source": safe_name})
+    existing_ids = existing.get("ids") or []
+    if existing_ids:
+        col.delete(ids=existing_ids)
+    col.upsert(
+        ids=[_doc_id_for(target_path)],
+        documents=[text],
+        metadatas=[{"source": safe_name}],
+    )
+    return _file_info(target_path)
+
+
+def delete_file(filename: str) -> None:
+    """删除知识库文件并同步移除向量库记录"""
+    safe_name = _validate_kb_filename(filename)
+    target_path = KB_DIR / safe_name
+    if not target_path.exists() or not target_path.is_file():
+        raise BusinessException(message="知识库文件不存在", code=404)
+
+    col = get_collcetion()
+    existing = col.get(where={"source": safe_name})
+    existing_ids = existing.get("ids") or []
+    if existing_ids:
+        col.delete(ids=existing_ids)
+    target_path.unlink(missing_ok=True)
 
 
 def search(query: str):

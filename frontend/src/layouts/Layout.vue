@@ -14,6 +14,7 @@
         <el-menu-item v-if="userInfo?.role === 'admin'" index="/manager/user"><el-icon><User /></el-icon><span>用户管理</span></el-menu-item>
         <el-menu-item v-if="userInfo?.role === 'student'" index="/manager/my-reservation"><el-icon><Tickets /></el-icon><span>我的预约</span></el-menu-item>
         <el-menu-item v-if="userInfo?.role === 'admin'" index="/manager/audit-reservation"><el-icon><DocumentChecked /></el-icon><span>预约审核</span></el-menu-item>
+        <el-menu-item v-if="userInfo?.role === 'admin'" index="/manager/knowledge-base"><el-icon><FolderOpened /></el-icon><span>知识库管理</span></el-menu-item>
         <el-menu-item index="/manager/ai-chat"><el-icon><ChatDotRound /></el-icon><span>AI 智能助手</span></el-menu-item>
       </el-menu>
       <div class="sidebar-note"><span class="note-dot"></span><div>让研究更专注<small>从一次有序的预约开始</small></div></div>
@@ -46,6 +47,7 @@ import {
   OfficeBuilding,
   Tickets,
   DocumentChecked,
+  FolderOpened,
   ChatDotRound,
   ArrowDown
 } from '@element-plus/icons-vue'
@@ -58,7 +60,7 @@ const route = useRoute()
 const pageTitle = computed(() => ({
   '/manager/home': '工作台', '/manager/lablist': '实验室列表', '/manager/lab': '实验室管理',
   '/manager/equipment': '设备管理', '/manager/user': '用户管理', '/manager/my-reservation': '我的预约',
-  '/manager/audit-reservation': '预约审核', '/manager/ai-chat': 'AI 智能助手',
+  '/manager/audit-reservation': '预约审核', '/manager/knowledge-base': '知识库管理', '/manager/ai-chat': 'AI 智能助手',
   '/manager/profile': '个人信息', '/manager/password': '修改密码', '/manager/lab-equipment': '实验室设备'
 })[route.path] || '工作台')
 
