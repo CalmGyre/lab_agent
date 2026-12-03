@@ -56,7 +56,7 @@
         <div class="auth-form-inner">
           <span class="section-index">CREATE ACCOUNT / 02</span>
           <h2>注册实验账号</h2>
-          <p>填写账号与密码完成注册，注册后将自动开通预约权限。</p>
+          <p>填写账号与密码完成学生账号注册，注册后将自动开通预约权限。</p>
 
           <el-form
             ref="formRef"
@@ -70,7 +70,7 @@
               <el-input
                 size="large"
                 v-model="form.username"
-                placeholder="请输入账号 / 学工号"
+                placeholder="请输入账号 / 学号"
                 :prefix-icon="User"
               />
             </el-form-item>
@@ -143,8 +143,14 @@ const validatePass = (rule, value, callback) => {
 }
 
 const rules = {
-  username: [{ required: true, message: '请输入账号', trigger: 'blur' }],
-  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  username: [
+    { required: true, message: '请输入账号', trigger: 'blur' },
+    { min: 2, max: 50, message: '账号长度为 2-50 位', trigger: 'blur' }
+  ],
+  password: [
+    { required: true, message: '请输入密码', trigger: 'blur' },
+    { min: 3, max: 50, message: '密码至少 3 位', trigger: 'blur' }
+  ],
   confirmPassword: [{ validator: validatePass, trigger: 'blur' }]
 }
 
@@ -153,9 +159,12 @@ const register = async () => {
   if (!valid) return
   loadingValue.value = true
   try {
-    const res = await registerApi(form)
+    const res = await registerApi({
+      username: form.username.trim(),
+      password: form.password
+    })
     if (res.code === 200) {
-      ElMessage.success('注册成功，请登录')
+      ElMessage.success('注册成功，请以学生身份登录')
       await router.push('/login')
     }
   } finally {

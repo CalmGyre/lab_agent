@@ -15,7 +15,7 @@
         ref="formRef"
         :rules="rules"
         :model="form"
-        label-width="80px"
+        label-width="84px"
         style="width: 100%; padding-right: 50px"
         v-loading="loading"
       >
@@ -32,18 +32,45 @@
           </el-upload>
         </el-form-item>
         <el-form-item label="账号">
-          <el-input disabled v-model="form.username" placeholder="请输入账号" />
+          <el-input disabled v-model="form.username" />
         </el-form-item>
-        <el-form-item label="名称" prop="name">
-          <el-input v-model="form.name" placeholder="请输入名称" />
+        <el-form-item label="登录身份">
+          <el-input disabled :model-value="roleLabel" />
         </el-form-item>
-        <el-form-item label="角色">
-          <el-input disabled v-model="roleLabel" />
+        <el-form-item label="姓名" prop="name">
+          <el-input v-model="form.name" placeholder="请输入姓名" />
         </el-form-item>
-        <el-form-item label="邮箱">
+
+        <!-- 按身份显示专属字段 -->
+        <template v-if="form.role === 'student'">
+          <el-form-item label="学号">
+            <el-input v-model="form.student_no" placeholder="请输入学号" />
+          </el-form-item>
+          <el-form-item label="专业班级">
+            <el-input v-model="form.major" placeholder="例如 软件工程 2402 班" />
+          </el-form-item>
+        </template>
+        <template v-if="form.role === 'teacher'">
+          <el-form-item label="工号">
+            <el-input v-model="form.teacher_no" placeholder="请输入工号" />
+          </el-form-item>
+          <el-form-item label="职称">
+            <el-input v-model="form.title" placeholder="例如 副教授 / 实验师" />
+          </el-form-item>
+          <el-form-item label="所属学院">
+            <el-input v-model="form.department" placeholder="请输入所属学院" />
+          </el-form-item>
+        </template>
+        <template v-if="form.role === 'admin'">
+          <el-form-item label="所属部门">
+            <el-input v-model="form.department" placeholder="例如 实验室管理中心" />
+          </el-form-item>
+        </template>
+
+        <el-form-item label="邮箱" prop="email">
           <el-input v-model="form.email" placeholder="请输入邮箱" />
         </el-form-item>
-        <el-form-item label="手机号">
+        <el-form-item label="手机号" prop="phone">
           <el-input v-model="form.phone" placeholder="请输入手机号" />
         </el-form-item>
         <el-form-item>
@@ -60,6 +87,7 @@ import { uploadFileApi } from '@/api/file'
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useUser } from '@/utils/user'
 import { ElMessage } from 'element-plus'
+import { Plus } from '@element-plus/icons-vue'
 
 const { updateUser } = useUser()
 
@@ -72,17 +100,26 @@ const form = reactive({
   role: '',
   email: '',
   phone: '',
-  avatar: ''
+  avatar: '',
+  student_no: '',
+  major: '',
+  teacher_no: '',
+  title: '',
+  department: ''
 })
 
 const rules = {
-  name: [{ required: true, message: '请输入名称', trigger: 'blur' }],
+  name: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
   email: [{ type: 'email', message: '邮箱格式错误', trigger: 'blur' }],
   phone: [{ pattern: /^1[3-9]\d{9}$/, message: '手机号格式错误', trigger: 'blur' }]
 }
 
 const roleLabel = computed(() => {
-  return form.role === 'admin' ? '管理员' : form.role === 'student' ? '学生' : '未知角色'
+  return (
+    { admin: '全局管理员 (Admin)', teacher: '实验室负责教师 (Teacher)', student: '在校学生 (Student)' }[
+      form.role
+    ] || '未知身份'
+  )
 })
 
 const beforeAvatarUpload = (file) => {
@@ -110,20 +147,39 @@ const loadUserInfo = async () => {
   try {
     const res = await getUserInfo()
     if (res.code === 200) {
-      Object.assign(form, res.data)
+      Object.assign(form, {
+        ...res.data,
+        email: res.data?.email || '',
+        phone: res.data?.phone || '',
+        avatar: res.data?.avatar || '',
+        student_no: res.data?.student_no || '',
+        major: res.data?.major || '',
+        teacher_no: res.data?.teacher_no || '',
+        title: res.data?.title || '',
+        department: res.data?.department || ''
+      })
     }
   } finally {
     loading.value = false
   }
 }
 
-// 发送请求更新用户信息
 const handleSubmit = async () => {
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
   submitting.value = true
   try {
-    const res = await updateUserInfo(form)
+    const res = await updateUserInfo({
+      name: form.name,
+      email: form.email || null,
+      phone: form.phone || null,
+      avatar: form.avatar || null,
+      student_no: form.student_no || null,
+      major: form.major || null,
+      teacher_no: form.teacher_no || null,
+      title: form.title || null,
+      department: form.department || null
+    })
     if (res.code === 200) {
       updateUser(res.data)
       ElMessage.success('更新成功')
@@ -143,6 +199,7 @@ onMounted(() => {
   width: 130px;
   height: 130px;
   display: block;
+  object-fit: cover;
 }
 </style>
 <style>

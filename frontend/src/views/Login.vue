@@ -56,7 +56,7 @@
         <div class="auth-form-inner">
           <span class="section-index">USER SIGN IN / 01</span>
           <h2>登录预约系统</h2>
-          <p>输入您的学工号或管理员账号，进入实验室预约工作台。</p>
+          <p>请选择登录身份并输入账号密码，进入实验室预约工作台。</p>
 
           <el-form
             ref="formRef"
@@ -84,6 +84,29 @@
                 show-password
               />
             </el-form-item>
+
+            <div class="role-selector-block">
+              <div class="role-selector-label">登录身份</div>
+              <div class="role-selector-grid" role="radiogroup" aria-label="选择登录身份">
+                <button
+                  v-for="item in roleOptions"
+                  :key="item.value"
+                  type="button"
+                  class="role-option-card"
+                  :class="{ active: form.role === item.value }"
+                  :aria-checked="form.role === item.value"
+                  role="radio"
+                  @click="form.role = item.value"
+                >
+                  <span class="role-option-icon">
+                    <el-icon><component :is="item.icon" /></el-icon>
+                  </span>
+                  <span class="role-option-name">{{ item.label }}</span>
+                  <span class="role-option-en">{{ item.en }}</span>
+                </button>
+              </div>
+            </div>
+
             <div>
               <el-button
                 size="large"
@@ -108,7 +131,7 @@
 
 <script setup>
 import { reactive, ref } from 'vue'
-import { User, Lock } from '@element-plus/icons-vue'
+import { User, Lock, Briefcase, Setting } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import router from '@/router'
 import { loginApi } from '@/api/auth'
@@ -118,9 +141,16 @@ const { saveLoginData } = useUser()
 
 const formRef = ref()
 
+const roleOptions = [
+  { value: 'student', label: '学生', en: 'Student', icon: User },
+  { value: 'teacher', label: '老师', en: 'Teacher', icon: Briefcase },
+  { value: 'admin', label: '管理员', en: 'Admin', icon: Setting }
+]
+
 const form = reactive({
   username: '',
-  password: ''
+  password: '',
+  role: 'student'
 })
 
 const loadingValue = ref(false)
@@ -135,7 +165,11 @@ const login = async () => {
   if (!valid) return
   loadingValue.value = true
   try {
-    const res = await loginApi(form)
+    const res = await loginApi({
+      username: form.username.trim(),
+      password: form.password,
+      role: form.role
+    })
     if (res.code === 200) {
       saveLoginData(res.data)
       ElMessage.success('登录成功')
@@ -146,3 +180,88 @@ const login = async () => {
   }
 }
 </script>
+
+<style scoped>
+.role-selector-block {
+  margin: 4px 0 22px;
+}
+
+.role-selector-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lab-text-secondary);
+  margin-bottom: 10px;
+}
+
+.role-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.role-option-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 13px 6px 11px;
+  border-radius: 12px;
+  border: 1.5px solid var(--lab-border);
+  background: var(--lab-surface-subtle);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.role-option-card:hover {
+  border-color: #9ec0fa;
+  background: #f3f7ff;
+  transform: translateY(-1px);
+}
+
+.role-option-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: #e8eff9;
+  color: var(--lab-text-secondary);
+  font-size: 17px;
+  transition: all 0.18s ease;
+}
+
+.role-option-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--lab-text);
+  line-height: 1.2;
+}
+
+.role-option-en {
+  font-family: var(--lab-font-mono);
+  font-size: 10.5px;
+  color: var(--lab-text-muted);
+  line-height: 1;
+}
+
+.role-option-card.active {
+  border-color: transparent;
+  background: linear-gradient(135deg, #1d64f2 0%, #0e74e0 100%);
+  box-shadow: 0 8px 18px rgba(29, 100, 242, 0.28);
+  transform: translateY(-1px);
+}
+
+.role-option-card.active .role-option-icon {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.role-option-card.active .role-option-name {
+  color: #ffffff;
+}
+
+.role-option-card.active .role-option-en {
+  color: rgba(255, 255, 255, 0.8);
+}
+</style>

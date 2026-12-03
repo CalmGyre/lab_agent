@@ -59,7 +59,10 @@
                 </div>
                 <div class="lab-meta-item">
                   <el-icon><User /></el-icon>
-                  <span>可容纳 <strong class="mono">{{ item.capacity }}</strong> 人</span>
+                  <span>
+                    可容纳 <strong class="mono">{{ item.capacity }}</strong> 人
+                    <template v-if="item.teacher_name"> · 负责教师：{{ item.teacher_name }}</template>
+                  </span>
                 </div>
                 <div class="lab-meta-item">
                   <el-icon><Clock /></el-icon>

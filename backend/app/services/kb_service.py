@@ -1,11 +1,16 @@
 from datetime import datetime
+import logging
 import os
 from pathlib import Path
+
+import chromadb
 from chromadb.api.models.Collection import Collection
 from chromadb.utils import embedding_functions
-import chromadb
+
 from app.common.exceptions import BusinessException
 from app.config import BASE_DIR
+
+logger = logging.getLogger(__name__)
 
 KB_DIR = BASE_DIR / "data" / "kb"
 CHROMA_DIR = BASE_DIR / "data" / "chroma"
@@ -13,8 +18,7 @@ EMBEDDING_MODEL_NAME = "BAAI/bge-small-zh-v1.5"
 ALLOWED_KB_EXTENSIONS = {".md", ".txt"}
 MAX_KB_FILE_SIZE = 5 * 1024 * 1024  # 5MB
 
-_collection = None
-
+_collection: Collection | None = None
 _embedding_fn = None
 
 
@@ -68,23 +72,21 @@ def get_embedding_fn():
     global _embedding_fn
     if _embedding_fn is not None:
         return _embedding_fn
-    # SentenceTransformerEmbeddingFunction 自带类级缓存，同名模型也不会重复加载
     _embedding_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
         model_name=EMBEDDING_MODEL_NAME
     )
     return _embedding_fn
 
 
-def warmup():
-    """启动时预热：把模型加载 + 首次检索的开销付在启动阶段，别落在第一个用户请求上"""
-    col = get_collcetion()
+def warmup() -> None:
+    """启动时预热：把模型加载 + 首次检索的开销付在启动阶段"""
+    col = get_collection()
     if col.count() > 0:
         col.query(query_texts=["预热"], n_results=1)
 
 
-def get_collcetion() -> Collection:
-    """向量库的初始化"""
-
+def get_collection() -> Collection:
+    """向量库的初始化（单例缓存）"""
     global _collection
     if _collection is not None:
         return _collection
@@ -113,6 +115,10 @@ def get_collcetion() -> Collection:
     return col
 
 
+# 保留旧名兼容
+get_collcetion = get_collection
+
+
 def list_files() -> list[dict]:
     """列出当前知识库目录中的所有文件"""
     KB_DIR.mkdir(parents=True, exist_ok=True)
@@ -126,7 +132,7 @@ def list_files() -> list[dict]:
 
 
 def save_file(filename: str | None, raw: bytes) -> dict:
-    """保存上传的知识库文件并同步写入向量库"""
+    """保存上传的知识库文件并同步写入向量库（失败时回滚磁盘文件）"""
     safe_name = _validate_kb_filename(filename)
     if len(raw) > MAX_KB_FILE_SIZE:
         raise BusinessException(
@@ -138,18 +144,28 @@ def save_file(filename: str | None, raw: bytes) -> dict:
 
     KB_DIR.mkdir(parents=True, exist_ok=True)
     target_path = KB_DIR / safe_name
+    old_bytes = target_path.read_bytes() if target_path.exists() else None
     target_path.write_text(text, encoding="utf-8")
 
-    col = get_collcetion()
-    existing = col.get(where={"source": safe_name})
-    existing_ids = existing.get("ids") or []
-    if existing_ids:
-        col.delete(ids=existing_ids)
-    col.upsert(
-        ids=[_doc_id_for(target_path)],
-        documents=[text],
-        metadatas=[{"source": safe_name}],
-    )
+    try:
+        col = get_collection()
+        existing = col.get(where={"source": safe_name})
+        existing_ids = existing.get("ids") or []
+        if existing_ids:
+            col.delete(ids=existing_ids)
+        col.upsert(
+            ids=[_doc_id_for(target_path)],
+            documents=[text],
+            metadatas=[{"source": safe_name}],
+        )
+    except Exception:
+        # 向量库写入失败时恢复磁盘文件状态，避免文件与向量库不一致
+        if old_bytes is not None:
+            target_path.write_bytes(old_bytes)
+        else:
+            target_path.unlink(missing_ok=True)
+        raise
+
     return _file_info(target_path)
 
 
@@ -160,7 +176,7 @@ def delete_file(filename: str) -> None:
     if not target_path.exists() or not target_path.is_file():
         raise BusinessException(message="知识库文件不存在", code=404)
 
-    col = get_collcetion()
+    col = get_collection()
     existing = col.get(where={"source": safe_name})
     existing_ids = existing.get("ids") or []
     if existing_ids:
@@ -168,9 +184,9 @@ def delete_file(filename: str) -> None:
     target_path.unlink(missing_ok=True)
 
 
-def search(query: str):
-    """根据关键字去检索向量库"""
-    col = get_collcetion()
+def search(query: str) -> str:
+    """根据关键字检索向量知识库"""
+    col = get_collection()
     if col.count() == 0:
         return ""
     limit = min(5, col.count())
@@ -179,26 +195,14 @@ def search(query: str):
     metas = (res.get("metadatas") or [[]])[0]
     distances = (res.get("distances") or [[]])[0]
 
-    """
-    以下是检索出来的资料：
-    [预约规则.md]
-
-    # 实验室预约规则...
-
-    
-    [安全规范.md]
-
-    安全规范....
-    """
     score_parts = []
-    for doc, metas, dist in zip(docs, metas, distances):
-        # 0-1 越接近1表示越相关
+    for doc, meta, dist in zip(docs, metas, distances):
         score = 1 / (1 + dist)
         if score < 0.5:
             continue
-        name = metas.get("source") or ""
+        name = (meta or {}).get("source") or ""
         score_parts.append({"score": score, "content": f"[{name}]\n{doc}"})
-    print(f"检索出来的 score_parts：{score_parts}")
+    logger.debug("KB search score_parts count=%d", len(score_parts))
     score_parts.sort(key=lambda x: x["score"], reverse=True)
     final_parts = [item["content"] for item in score_parts[:2]]
     return "\n\n".join(final_parts)

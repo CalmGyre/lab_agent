@@ -161,7 +161,7 @@ const handleDelete = (row) => {
     } finally {
       deletingFile.value = ''
     }
-  })
+  }).catch(() => {})
 }
 
 const getExt = (filename) => {

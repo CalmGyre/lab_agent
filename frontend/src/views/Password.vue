@@ -15,7 +15,7 @@
         ref="formRef"
         :rules="rules"
         :model="form"
-        label-width="80px"
+        label-width="84px"
         style="width: 100%; padding-right: 50px"
       >
         <el-form-item label="原密码" prop="oldPassword">
@@ -31,7 +31,7 @@
             v-model="form.newPassword"
             type="password"
             show-password
-            placeholder="请输入新密码"
+            placeholder="请输入新密码（至少 3 位）"
           />
         </el-form-item>
         <el-form-item label="确认密码" prop="confirmPassword">
@@ -54,8 +54,10 @@
 import { reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { updatePasswordApi } from '@/api/user'
-import { logout } from '@/utils/auth'
+import { useUser } from '@/utils/user'
 import router from '@/router'
+
+const { clearUser } = useUser()
 
 const submitting = ref(false)
 const formRef = ref()
@@ -77,7 +79,10 @@ const validatePass = (rule, value, callback) => {
 
 const rules = {
   oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
-  newPassword: [{ required: true, message: '请输入新密码', trigger: 'blur' }],
+  newPassword: [
+    { required: true, message: '请输入新密码', trigger: 'blur' },
+    { min: 3, max: 50, message: '密码长度为 3-50 位', trigger: 'blur' }
+  ],
   confirmPassword: [{ validator: validatePass, trigger: 'blur' }]
 }
 
@@ -92,7 +97,7 @@ const handleSubmit = async () => {
     })
     if (res.code === 200) {
       ElMessage.success('密码修改成功，请重新登录')
-      logout()
+      clearUser()
       await router.push('/login')
     }
   } finally {

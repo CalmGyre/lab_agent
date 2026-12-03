@@ -1,8 +1,6 @@
 import request from '@/utils/request'
 
-/**
- * 获取当前登录用户
- */
+/** 获取当前登录账号信息 */
 export function getUserInfo() {
   return request({
     url: '/api/user/me',
@@ -10,9 +8,7 @@ export function getUserInfo() {
   })
 }
 
-/**
- * 修改当前登录用户的个人信息
- */
+/** 修改当前登录账号的个人资料 */
 export function updateUserInfo(data) {
   return request({
     url: '/api/user/me',
@@ -30,7 +26,15 @@ export function updatePasswordApi(data) {
   })
 }
 
-/** 分页模糊查询用户列表 */
+/** 获取全部正常状态的教师选项（管理员分配实验室负责人） */
+export function getTeacherOptionsApi() {
+  return request({
+    url: '/api/user/teachers',
+    method: 'get'
+  })
+}
+
+/** 分页模糊查询指定实体表账号列表（params 含 role: student|teacher|admin） */
 export function getUserPageList(params) {
   return request({
     url: '/api/user/list',
@@ -39,9 +43,7 @@ export function getUserPageList(params) {
   })
 }
 
-/**
- * 新增用户
- */
+/** 新增账号（data.role 决定写入 students / teachers / admins） */
 export function createUserApi(data) {
   return request({
     url: '/api/user',
@@ -50,23 +52,19 @@ export function createUserApi(data) {
   })
 }
 
-/**
- * 修改用户
- */
-export function updateUserApi(userId, data) {
+/** 修改指定实体表中的账号 */
+export function updateUserApi(role, userId, data) {
   return request({
-    url: `/api/user/${userId}`,
+    url: `/api/user/${role}/${userId}`,
     method: 'put',
     data
   })
 }
 
-/**
- * 删除用户
- */
-export function deleteUserApi(userId) {
+/** 删除指定实体表中的账号 */
+export function deleteUserApi(role, userId) {
   return request({
-    url: `/api/user/${userId}`,
+    url: `/api/user/${role}/${userId}`,
     method: 'delete'
   })
 }

@@ -1,14 +1,15 @@
 import axios from 'axios'
-import { getToken, logout } from './auth'
+import { getToken } from './auth'
+import { useUser } from './user'
 import { ElMessage } from 'element-plus'
 import router from '@/router'
 
 const service = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '',
-  timeout: 30000 //30s
+  timeout: 30000
 })
 
-// 请求拦截器的配置
+// 请求拦截器
 service.interceptors.request.use(
   (config) => {
     const token = getToken()
@@ -20,14 +21,14 @@ service.interceptors.request.use(
   (err) => Promise.reject(err)
 )
 
-// 返回的拦截器配置
+// 响应拦截器
 service.interceptors.response.use(
   (res) => {
     const data = res.data
     if (data.code !== 200) {
       ElMessage.error(data.message || '请求失败')
       if (data.code === 401) {
-        logout()
+        useUser().clearUser()
         router.push('/login')
         return Promise.reject(data)
       }
@@ -39,13 +40,12 @@ service.interceptors.response.use(
       const httpStatusCode = err.response.status
       if (httpStatusCode === 401) {
         ElMessage.error('登录状态已失效，请重新登录')
-        logout()
+        useUser().clearUser()
         router.push('/login')
       } else {
         ElMessage.error(err.response.data?.message || '请求失败')
       }
     } else {
-      // 后端没启动，网络异常了
       ElMessage.error('网络异常，请检查后端服务')
     }
     return Promise.reject(err)

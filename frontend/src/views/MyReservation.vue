@@ -116,7 +116,11 @@ const total = ref(0)
 const load = async () => {
   loading.value = true
   try {
-    const res = await getReservationPageList(params)
+    const res = await getReservationPageList({
+      page: params.page,
+      page_size: params.page_size,
+      status: params.status === null ? undefined : params.status
+    })
     if (res.code === 200) {
       tableData.value = res.data?.list || []
       total.value = res.data?.total || 0
@@ -137,13 +141,15 @@ const handleCancel = (row) => {
     type: 'warning',
     confirmButtonText: '确认取消',
     cancelButtonText: '暂不取消'
-  }).then(async () => {
-    const res = await cancelReservationApi(row.id)
-    if (res.code === 200) {
-      ElMessage.success('预约已取消')
-      load()
-    }
   })
+    .then(async () => {
+      const res = await cancelReservationApi(row.id)
+      if (res.code === 200) {
+        ElMessage.success('预约已取消')
+        load()
+      }
+    })
+    .catch(() => {})
 }
 
 onMounted(() => {

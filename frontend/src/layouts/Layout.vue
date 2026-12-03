@@ -18,22 +18,49 @@
           <span>预约工作台</span>
         </el-menu-item>
 
-        <div class="nav-group-label">RESERVATION <span>预约服务</span></div>
-        <el-menu-item v-if="userInfo?.role === 'student'" index="/manager/lablist">
-          <el-icon><OfficeBuilding /></el-icon>
-          <span>实验室预约大厅</span>
-        </el-menu-item>
-        <el-menu-item v-if="userInfo?.role === 'student'" index="/manager/my-reservation">
-          <el-icon><Calendar /></el-icon>
-          <span>我的预约记录</span>
-        </el-menu-item>
-        <el-menu-item v-if="userInfo?.role === 'admin'" index="/manager/audit-reservation">
-          <el-icon><DocumentChecked /></el-icon>
-          <span>预约审核管理</span>
-        </el-menu-item>
+        <!-- 学生菜单 -->
+        <template v-if="userInfo?.role === 'student'">
+          <div class="nav-group-label">RESERVATION <span>预约服务</span></div>
+          <el-menu-item index="/manager/lablist">
+            <el-icon><OfficeBuilding /></el-icon>
+            <span>实验室预约大厅</span>
+          </el-menu-item>
+          <el-menu-item index="/manager/my-reservation">
+            <el-icon><Calendar /></el-icon>
+            <span>我的预约记录</span>
+          </el-menu-item>
+        </template>
 
+        <!-- 教师菜单：仅管理自己负责的实验室 -->
+        <template v-if="userInfo?.role === 'teacher'">
+          <div class="nav-group-label">TEACHER LABS <span>负责实验室</span></div>
+          <el-menu-item index="/manager/audit-reservation">
+            <el-icon><DocumentChecked /></el-icon>
+            <span>本室预约审核</span>
+          </el-menu-item>
+          <el-menu-item index="/manager/lab">
+            <el-icon><OfficeBuilding /></el-icon>
+            <span>我管理的实验室</span>
+          </el-menu-item>
+          <el-menu-item index="/manager/equipment">
+            <el-icon><Cpu /></el-icon>
+            <span>本室仪器设备</span>
+          </el-menu-item>
+          <el-menu-item index="/manager/knowledge-base">
+            <el-icon><FolderOpened /></el-icon>
+            <span>规章知识库</span>
+          </el-menu-item>
+        </template>
+
+        <!-- 管理员菜单：总览全局权限 -->
         <template v-if="userInfo?.role === 'admin'">
-          <div class="nav-group-label">RESOURCES <span>资源维护</span></div>
+          <div class="nav-group-label">DISPATCH <span>全局审批</span></div>
+          <el-menu-item index="/manager/audit-reservation">
+            <el-icon><DocumentChecked /></el-icon>
+            <span>预约审核管理</span>
+          </el-menu-item>
+
+          <div class="nav-group-label">RESOURCES <span>全局资源</span></div>
           <el-menu-item index="/manager/lab">
             <el-icon><OfficeBuilding /></el-icon>
             <span>实验室管理</span>
@@ -44,7 +71,7 @@
           </el-menu-item>
           <el-menu-item index="/manager/user">
             <el-icon><User /></el-icon>
-            <span>人员与权限</span>
+            <span>三角色账号管理</span>
           </el-menu-item>
           <el-menu-item index="/manager/knowledge-base">
             <el-icon><FolderOpened /></el-icon>
@@ -63,7 +90,7 @@
         <span class="status-pulse"></span>
         <div>
           <strong>预约调度服务运行中</strong>
-          <small>支持实验室与精密仪器在线申请</small>
+          <small>支持三角色分权管控与 AI 辅助调度</small>
         </div>
       </div>
     </aside>
@@ -72,7 +99,7 @@
       <header class="topbar">
         <div class="topbar-left">
           <span class="topbar-kicker">
-            LAB RESERVATION / {{ userInfo?.role === 'admin' ? 'ADMIN CONSOLE' : 'RESEARCHER PORTAL' }}
+            LAB RESERVATION / {{ roleConsoleTag }}
           </span>
           <div class="topbar-title">{{ pageTitle }}</div>
         </div>
@@ -91,7 +118,7 @@
               </span>
               <span class="account-name">
                 <strong>{{ userInfo?.name || userInfo?.username || '用户' }}</strong>
-                <small>{{ userInfo?.role === 'admin' ? '实验室管理员' : '实验预约人' }}</small>
+                <small>{{ roleLabel }}</small>
               </span>
               <el-icon><ArrowDown /></el-icon>
             </button>
@@ -114,7 +141,6 @@
 </template>
 
 <script setup>
-import { logout } from '@/utils/auth'
 import {
   Odometer,
   Cpu,
@@ -132,24 +158,41 @@ import { useUser } from '@/utils/user'
 
 const router = useRouter()
 const route = useRoute()
+const { userInfo, clearUser } = useUser()
 
-const pageTitle = computed(
-  () =>
-    ({
+const roleLabel = computed(() => {
+  const map = { admin: '全局管理员', teacher: '实验室负责教师', student: '在校学生' }
+  return map[userInfo.value?.role] || '系统用户'
+})
+
+const roleConsoleTag = computed(() => {
+  const map = {
+    admin: 'ADMIN GLOBAL CONSOLE',
+    teacher: 'TEACHER LAB CONSOLE',
+    student: 'STUDENT PORTAL'
+  }
+  return map[userInfo.value?.role] || 'LAB PORTAL'
+})
+
+const pageTitle = computed(() => {
+  const isTeacher = userInfo.value?.role === 'teacher'
+  return (
+    {
       '/manager/home': '预约工作台',
       '/manager/lablist': '实验室预约大厅',
-      '/manager/lab': '实验室管理',
-      '/manager/equipment': '仪器设备管理',
-      '/manager/user': '人员与权限管理',
+      '/manager/lab': isTeacher ? '我管理的实验室' : '实验室管理',
+      '/manager/equipment': isTeacher ? '本室仪器设备管理' : '仪器设备管理',
+      '/manager/user': '三角色账号管理',
       '/manager/my-reservation': '我的预约记录',
-      '/manager/audit-reservation': '预约审核管理',
+      '/manager/audit-reservation': isTeacher ? '本室预约审核' : '预约审核管理',
       '/manager/knowledge-base': '规章知识库管理',
       '/manager/ai-chat': 'AI 预约助手',
       '/manager/profile': '个人信息',
       '/manager/password': '修改密码',
       '/manager/lab-equipment': '实验室详情与仪器预约'
-    })[route.path] || '预约工作台'
-)
+    }[route.path] || '预约工作台'
+  )
+})
 
 const todayLabel = computed(() => {
   const now = new Date()
@@ -160,15 +203,13 @@ const todayLabel = computed(() => {
   return `${y}-${m}-${d} ${weeks[now.getDay()]}`
 })
 
-const { userInfo } = useUser()
-
 const handleCommand = (command) => {
   if (command === 'profile') {
     router.push('/manager/profile')
   } else if (command === 'password') {
     router.push('/manager/password')
   } else if (command === 'logout') {
-    logout()
+    clearUser()
     router.push('/login')
   }
 }

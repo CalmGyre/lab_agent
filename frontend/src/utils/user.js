@@ -1,8 +1,8 @@
-// 仅供页面  setup 函数使用
+// 响应式用户状态管理
 import { ref } from 'vue'
-import { getUserInfo, setToken, setUserInfo } from './auth'
+import { getUserInfo, logout as clearAuthStorage, setToken, setUserInfo } from './auth'
 
-const userInfo = ref(getUserInfo()) // 响应式对象 可以随时更新最新的值
+const userInfo = ref(getUserInfo())
 
 export function useUser() {
   function saveLoginData(data) {
@@ -20,10 +20,16 @@ export function useUser() {
     userInfo.value = getUserInfo()
   }
 
+  function clearUser() {
+    clearAuthStorage()
+    userInfo.value = null
+  }
+
   return {
     userInfo,
     saveLoginData,
     updateUser,
-    reloadUser
+    reloadUser,
+    clearUser
   }
 }
